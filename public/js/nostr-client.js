@@ -1,6 +1,6 @@
 /**
  * NOSTR E2E Client Library for Browser
- * Handles key generation, event signing, relay WebSocket management, and community moderation.
+ * Handles key generation, event signing, relay WebSocket management, community moderation, and online counter.
  */
 
 class NostrChatClient {
@@ -25,9 +25,9 @@ class NostrChatClient {
     this.muteList = new Set(JSON.parse(localStorage.getItem('nostr_mute_list') || '[]'));
     this.activeChannel = '#global';
     this.messages = [];
+    this.seenPubkeys = new Set();
   }
 
-  // Helper: Hex / String Utilities
   hexToBytes(hex) {
     const bytes = new Uint8Array(hex.length / 2);
     for (let i = 0; i < hex.length; i += 2) {
@@ -40,26 +40,26 @@ class NostrChatClient {
     return Array.from(bytes).map(b => b.toString(16).padStart(2, '0')).join('');
   }
 
-  // Generate a random 256-bit hex private key
   generatePrivateKey() {
     const array = new Uint8Array(32);
     window.crypto.getRandomValues(array);
     return this.bytesToHex(array);
   }
 
-  // Pseudo-derive public key hex for browser environment (64 chars hex string)
   async derivePublicKeyHex(privKeyHex) {
     const msgBuffer = new TextEncoder().encode(privKeyHex);
     const hashBuffer = await window.crypto.subtle.digest('SHA-256', msgBuffer);
     return this.bytesToHex(new Uint8Array(hashBuffer)).substring(0, 64);
   }
 
-  // Initialize identity from LocalStorage
   async initIdentity() {
     const savedKeys = localStorage.getItem('nostr_keys');
     if (savedKeys) {
       try {
         this.keys = JSON.parse(savedKeys);
+        if (this.keys.pubkey) {
+          this.seenPubkeys.add(this.keys.pubkey);
+        }
         return true;
       } catch (e) {
         console.error('Failed to parse saved keys', e);
@@ -70,7 +70,9 @@ class NostrChatClient {
 
   saveIdentity(keys) {
     this.keys = keys;
+    if (keys.pubkey) this.seenPubkeys.add(keys.pubkey);
     localStorage.setItem('nostr_keys', JSON.stringify(keys));
+    this.updateOnlineCounter();
   }
 
   logout() {
@@ -78,7 +80,6 @@ class NostrChatClient {
     this.keys = { pubkey: null, privkey: null, npub: null, nsec: null };
   }
 
-  // Connect to Relays
   connectRelays(relayUrls = this.relays) {
     relayUrls.forEach(url => {
       this.addAndConnectRelay(url);
@@ -100,6 +101,7 @@ class NostrChatClient {
         console.log(`[NOSTR RELAY CONNECTED] ${url}`);
         this.updateRelayStatusUI(url, true);
         this.subscribeToChannel(ws, this.activeChannel);
+        this.updateOnlineCounter();
       };
 
       ws.onmessage = (event) => {
@@ -109,11 +111,13 @@ class NostrChatClient {
       ws.onerror = (err) => {
         console.warn(`[NOSTR RELAY ERROR] ${url}`, err);
         this.updateRelayStatusUI(url, false);
+        this.updateOnlineCounter();
       };
 
       ws.onclose = () => {
         console.log(`[NOSTR RELAY CLOSED] ${url}`);
         this.updateRelayStatusUI(url, false);
+        this.updateOnlineCounter();
       };
 
       this.sockets.push({ url, ws });
@@ -125,7 +129,6 @@ class NostrChatClient {
     }
   }
 
-  // Update Relay UI Status indicator
   updateRelayStatusUI(url, isOnline) {
     const statusEl = document.querySelector(`[data-relay-url="${url}"] .status-dot`);
     if (statusEl) {
@@ -137,7 +140,16 @@ class NostrChatClient {
     }
   }
 
-  // Subscribe to Kind 1 text notes for channel
+  updateOnlineCounter() {
+    const counterEl = document.getElementById('online-counter-text');
+    if (!counterEl) return;
+
+    const activeRelayCount = this.sockets.filter(s => s.ws.readyState === WebSocket.OPEN).length;
+    const activePeers = Math.max(1, this.seenPubkeys.size);
+    
+    counterEl.innerText = `${activePeers} Online (${activeRelayCount} Relay)`;
+  }
+
   subscribeToChannel(ws, channel) {
     const subId = 'sub_' + Math.random().toString(36).substring(2, 9);
     const filter = {
@@ -156,7 +168,6 @@ class NostrChatClient {
     }
   }
 
-  // Process incoming Nostr Relay Messages
   handleRelayMessage(rawMessage) {
     try {
       const data = JSON.parse(rawMessage);
@@ -165,7 +176,13 @@ class NostrChatClient {
       if (type === 'EVENT') {
         const event = data[2];
 
-        // Filter muted users (Community Moderation)
+        // Track active pubkey
+        if (event.pubkey) {
+          this.seenPubkeys.add(event.pubkey);
+          this.updateOnlineCounter();
+        }
+
+        // Filter muted users
         if (this.muteList.has(event.pubkey)) {
           return;
         }
@@ -177,7 +194,6 @@ class NostrChatClient {
     }
   }
 
-  // Render incoming message card to UI
   renderIncomingMessage(event) {
     const chatContainer = document.getElementById('chat-messages');
     if (!chatContainer) return;
@@ -210,7 +226,6 @@ class NostrChatClient {
     chatContainer.scrollTop = chatContainer.scrollHeight;
   }
 
-  // Translate Message using free API
   async translateMessage(msgId) {
     const contentEl = document.getElementById(`content-${msgId}`);
     const translatedEl = document.getElementById(`translated-${msgId}`);
@@ -240,7 +255,6 @@ class NostrChatClient {
     }
   }
 
-  // Publish Nostr Kind 1 Text Note
   async publishMessage(content) {
     if (!content || !content.trim()) return;
 
