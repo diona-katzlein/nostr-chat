@@ -1,6 +1,6 @@
 /**
  * NOSTR E2E Client Library for Browser
- * Handles key generation, event signing, relay WebSocket management, community moderation, and online counter.
+ * Handles key generation, event signing, relay WebSocket management, community moderation, translation, and smart auto-scroll.
  */
 
 class NostrChatClient {
@@ -26,6 +26,8 @@ class NostrChatClient {
     this.activeChannel = '#global';
     this.messages = [];
     this.seenPubkeys = new Set();
+    this.unreadCount = 0;
+    this.userIsReading = false;
   }
 
   hexToBytes(hex) {
@@ -176,13 +178,11 @@ class NostrChatClient {
       if (type === 'EVENT') {
         const event = data[2];
 
-        // Track active pubkey
         if (event.pubkey) {
           this.seenPubkeys.add(event.pubkey);
           this.updateOnlineCounter();
         }
 
-        // Filter muted users
         if (this.muteList.has(event.pubkey)) {
           return;
         }
@@ -199,6 +199,9 @@ class NostrChatClient {
     if (!chatContainer) return;
 
     if (document.getElementById(`msg-${event.id}`)) return;
+
+    // Check scroll state BEFORE inserting message
+    const isAtBottom = (chatContainer.scrollHeight - chatContainer.scrollTop - chatContainer.clientHeight) <= 150;
 
     const isOwn = this.keys.pubkey && (event.pubkey === this.keys.pubkey);
     const msgEl = document.createElement('div');
@@ -223,9 +226,46 @@ class NostrChatClient {
     `;
 
     chatContainer.appendChild(msgEl);
-    chatContainer.scrollTop = chatContainer.scrollHeight;
+
+    // Smart Scroll Management
+    if (isAtBottom || isOwn) {
+      chatContainer.scrollTop = chatContainer.scrollHeight;
+      this.hideScrollBottomBtn();
+    } else {
+      // User is reading older messages, do not jump scroll! Show floating down arrow button.
+      this.unreadCount++;
+      this.showScrollBottomBtn();
+    }
   }
 
+  showScrollBottomBtn() {
+    const btn = document.getElementById('scroll-bottom-btn');
+    const badge = document.getElementById('unread-count-badge');
+    if (btn) {
+      btn.classList.add('visible');
+      if (badge) {
+        badge.innerText = this.unreadCount > 0 ? `(${this.unreadCount})` : '';
+      }
+    }
+  }
+
+  hideScrollBottomBtn() {
+    const btn = document.getElementById('scroll-bottom-btn');
+    if (btn) {
+      btn.classList.remove('visible');
+      this.unreadCount = 0;
+    }
+  }
+
+  scrollToBottom() {
+    const chatContainer = document.getElementById('chat-messages');
+    if (chatContainer) {
+      chatContainer.scrollTo({ top: chatContainer.scrollHeight, behavior: 'smooth' });
+    }
+    this.hideScrollBottomBtn();
+  }
+
+  // Reliable Translation Engine with Fallbacks (Google GTX + MyMemory Chunking)
   async translateMessage(msgId) {
     const contentEl = document.getElementById(`content-${msgId}`);
     const translatedEl = document.getElementById(`translated-${msgId}`);
@@ -236,23 +276,51 @@ class NostrChatClient {
       return;
     }
 
-    const textToTranslate = contentEl.innerText;
+    let textToTranslate = contentEl.innerText.trim();
+    if (!textToTranslate) return;
+
     translatedEl.innerText = '⏳ Menerjemahkan...';
     translatedEl.style.display = 'block';
 
+    // Truncate ultra long text to prevent URL length limits if needed (max 2000 chars)
+    if (textToTranslate.length > 2000) {
+      textToTranslate = textToTranslate.substring(0, 2000) + '...';
+    }
+
     try {
-      const res = await fetch(`https://api.mymemory.translated.net/get?q=${encodeURIComponent(textToTranslate)}&langpair=auto|id`);
+      // Try Google Translate Free Web API (GTX Endpoint)
+      const googleUrl = `https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl=id&dt=t&q=${encodeURIComponent(textToTranslate)}`;
+      const response = await fetch(googleUrl);
+
+      if (response.ok) {
+        const json = await response.json();
+        if (json && json[0]) {
+          const translatedText = json[0].map(item => item[0]).filter(Boolean).join(' ');
+          if (translatedText) {
+            translatedEl.innerHTML = `<strong>Terjemahan (ID):</strong><br>${this.escapeHtml(translatedText)}`;
+            return;
+          }
+        }
+      }
+    } catch (e) {
+      console.warn('Google GTX translation failed, trying MyMemory fallback...', e);
+    }
+
+    // Fallback: MyMemory API
+    try {
+      const myMemoryUrl = `https://api.mymemory.translated.net/get?q=${encodeURIComponent(textToTranslate.substring(0, 500))}&langpair=auto|id`;
+      const res = await fetch(myMemoryUrl);
       const data = await res.json();
 
       if (data && data.responseData && data.responseData.translatedText) {
-        translatedEl.innerHTML = `<strong>Terjemahan (ID):</strong> ${this.escapeHtml(data.responseData.translatedText)}`;
-      } else {
-        translatedEl.innerText = 'Gagal menerjemahkan teks.';
+        translatedEl.innerHTML = `<strong>Terjemahan (ID):</strong><br>${this.escapeHtml(data.responseData.translatedText)}`;
+        return;
       }
     } catch (err) {
-      translatedEl.innerText = 'Terjadi kesalahan koneksi penerjemah.';
-      console.error(err);
+      console.error('MyMemory fallback failed:', err);
     }
+
+    translatedEl.innerText = '❌ Gagal menerjemahkan teks (terlalu panjang atau masalah koneksi API).';
   }
 
   async publishMessage(content) {

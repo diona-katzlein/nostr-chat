@@ -93,10 +93,15 @@
             <span class="msg-time">Sistem Ready</span>
           </div>
           <div class="msg-content">
-            Selamat datang di <strong>NOSTR Community Chat</strong>! Sistem ini 100% terdesentralisasi tanpa admin & tanpa operator server. Kunci Anda aman, fitur penterjemah pesan tersedia di setiap balasan!
+            Selamat datang di <strong>NOSTR Community Chat</strong>! Sistem ini 100% terdesentralisasi tanpa admin & tanpa operator server. Kunci Anda aman, fitur penerjemah pesan tersedia di setiap balasan!
           </div>
         </div>
       </div>
+
+      <!-- Floating Scroll to Bottom Button -->
+      <button id="scroll-bottom-btn" class="scroll-bottom-btn" onclick="window.nostrClient.scrollToBottom()">
+        <span>👇 Pesan Baru <span id="unread-count-badge"></span></span>
+      </button>
 
       <!-- Chat Input Form -->
       <form id="chat-form" class="chat-input-area" onsubmit="event.preventDefault(); handleSend();">
@@ -145,6 +150,17 @@
 
     // Attach channel switch events
     attachChannelEvents();
+
+    // Attach scroll listener to hide scroll-bottom button when user manually reaches bottom
+    const chatContainer = document.getElementById('chat-messages');
+    if (chatContainer) {
+      chatContainer.addEventListener('scroll', () => {
+        const isAtBottom = (chatContainer.scrollHeight - chatContainer.scrollTop - chatContainer.clientHeight) <= 80;
+        if (isAtBottom) {
+          window.nostrClient.hideScrollBottomBtn();
+        }
+      });
+    }
   });
 
   function updateKeyDisplay() {
@@ -155,11 +171,9 @@
     }
 
     if (isKeyMasked) {
-      // Masking key (e.g. npub1abc...••••••••)
       const visibleStart = fullUserKey.substring(0, 10);
       pubkeyTextEl.innerText = visibleStart + '••••••••••••••••';
     } else {
-      // Unmasked full key
       pubkeyTextEl.innerText = fullUserKey;
     }
   }
@@ -184,6 +198,7 @@
         document.getElementById('current-channel-name').innerText = ch;
         window.nostrClient.activeChannel = ch;
         document.getElementById('chat-messages').innerHTML = '';
+        window.nostrClient.hideScrollBottomBtn();
       };
     });
   }
