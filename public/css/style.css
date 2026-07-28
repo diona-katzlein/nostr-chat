@@ -222,6 +222,34 @@ a:hover {
   background: rgba(255, 255, 255, 0.15);
 }
 
+.btn-sos {
+  background: linear-gradient(135deg, #ef4444, #dc2626);
+  color: #ffffff;
+  font-weight: 800;
+  font-size: 1.1rem;
+  padding: 0.85rem 1.5rem;
+  border-radius: 12px;
+  box-shadow: 0 0 20px rgba(239, 68, 68, 0.6);
+  border: 1px solid rgba(255, 255, 255, 0.3);
+  cursor: pointer;
+  animation: sos-pulse 1.5s infinite;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+@keyframes sos-pulse {
+  0% {
+    box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.8);
+  }
+  70% {
+    box-shadow: 0 0 0 15px rgba(239, 68, 68, 0);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgba(239, 68, 68, 0);
+  }
+}
+
 .btn-icon {
   background: transparent;
   border: none;
@@ -264,7 +292,7 @@ a:hover {
   color: var(--text-muted);
 }
 
-.form-input, .form-textarea {
+.form-input, .form-textarea, .form-select {
   width: 100%;
   padding: 0.6rem 0.85rem;
   background: rgba(0, 0, 0, 0.3);
@@ -276,7 +304,12 @@ a:hover {
   transition: border-color 0.2s, box-shadow 0.2s;
 }
 
-.form-input:focus, .form-textarea:focus {
+.form-select option {
+  background: #121629;
+  color: #f8fafc;
+}
+
+.form-input:focus, .form-textarea:focus, .form-select:focus {
   outline: none;
   border-color: var(--accent-purple);
   box-shadow: 0 0 0 3px rgba(124, 58, 237, 0.25);
@@ -526,6 +559,41 @@ a:hover {
   border-top: 1px solid var(--glass-border);
   display: flex;
   gap: 0.75rem;
+}
+
+/* Map View Styling */
+.map-grid {
+  display: grid;
+  grid-template-columns: 340px 1fr;
+  gap: 1.5rem;
+  height: calc(100vh - 150px);
+}
+
+@media (max-width: 900px) {
+  .map-grid {
+    grid-template-columns: 1fr;
+    height: auto;
+  }
+}
+
+#map {
+  width: 100%;
+  height: 100%;
+  min-height: 500px;
+  border-radius: 16px;
+  border: 1px solid var(--glass-border);
+  z-index: 1;
+}
+
+.leaflet-popup-content-wrapper {
+  background: #121629 !important;
+  color: #f8fafc !important;
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  border-radius: 12px !important;
+}
+
+.leaflet-popup-tip {
+  background: #121629 !important;
 }
 
 /* Footer */

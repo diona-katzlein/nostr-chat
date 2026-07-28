@@ -62,6 +62,14 @@ app.get('/login', (req, res) => {
   });
 });
 
+app.get('/maps', (req, res) => {
+  res.render('maps', {
+    pageTitle: 'Peta Komunitas & SOS Nostr',
+    relays: DEFAULT_RELAYS,
+    channels: DEFAULT_CHANNELS
+  });
+});
+
 // Start server
 app.listen(PORT, () => {
   console.log(`==================================================`);

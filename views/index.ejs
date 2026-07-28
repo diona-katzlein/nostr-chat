@@ -25,6 +25,22 @@
             </button>
           </div>
         </div>
+
+        <!-- Target Language Selector -->
+        <div style="margin-top: 0.8rem;">
+          <label class="form-label">Bahasa Target Terjemahan:</label>
+          <select id="target-lang-select" class="form-select" onchange="changeTargetLanguage(this.value)">
+            <option value="id">Bahasa Indonesia (ID)</option>
+            <option value="en">English (EN)</option>
+            <option value="es">Español (ES)</option>
+            <option value="ja">日本語 (JA)</option>
+            <option value="de">Deutsch (DE)</option>
+            <option value="fr">Français (FR)</option>
+            <option value="ar">العربية (AR)</option>
+            <option value="zh">中文 (ZH)</option>
+          </select>
+        </div>
+
         <div style="margin-top: 0.6rem; display: flex; gap: 0.5rem;">
           <a href="/login" class="btn btn-secondary" style="font-size: 0.78rem; width: 100%;">Kelola Kunci</a>
         </div>
@@ -93,7 +109,7 @@
             <span class="msg-time">Sistem Ready</span>
           </div>
           <div class="msg-content">
-            Selamat datang di <strong>NOSTR Community Chat</strong>! Sistem ini 100% terdesentralisasi tanpa admin & tanpa operator server. Kunci Anda aman, fitur penerjemah pesan tersedia di setiap balasan!
+            Selamat datang di <strong>NOSTR Community Chat</strong>! Sistem ini 100% terdesentralisasi tanpa admin & tanpa operator server. Kunci Anda aman, pilih bahasa terjemahan pilihan Anda di sidebar!
           </div>
         </div>
       </div>
@@ -129,6 +145,12 @@
     // Connect to relays
     window.nostrClient.connectRelays();
 
+    // Load saved target language
+    const langSelect = document.getElementById('target-lang-select');
+    if (langSelect && window.nostrClient.targetLanguage) {
+      langSelect.value = window.nostrClient.targetLanguage;
+    }
+
     // Check identity
     const hasKeys = await window.nostrClient.initIdentity();
     
@@ -151,7 +173,7 @@
     // Attach channel switch events
     attachChannelEvents();
 
-    // Attach scroll listener to hide scroll-bottom button when user manually reaches bottom
+    // Attach scroll listener
     const chatContainer = document.getElementById('chat-messages');
     if (chatContainer) {
       chatContainer.addEventListener('scroll', () => {
@@ -162,6 +184,10 @@
       });
     }
   });
+
+  function changeTargetLanguage(lang) {
+    window.nostrClient.setTargetLanguage(lang);
+  }
 
   function updateKeyDisplay() {
     const pubkeyTextEl = document.getElementById('user-pubkey-text');

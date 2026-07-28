@@ -1,0 +1,236 @@
+<%- include('partials/header') %>
+
+<main class="app-container">
+  <div class="map-grid">
+    <!-- Sidebar Controls -->
+    <aside class="sidebar">
+      <!-- SOS Emergency Widget -->
+      <div class="glass-card" style="border: 1px solid rgba(239, 68, 68, 0.4); background: rgba(239, 68, 68, 0.08);">
+        <h3 class="section-title" style="color: #fca5a5;">🚨 Emergency SOS</h3>
+        <p style="font-size: 0.8rem; color: var(--text-muted); margin-bottom: 1rem;">
+          Kirimkan koordinat lokasi presisi Anda ke seluruh jaringan Nostr & komunitas sekitar jika butuh bantuan darurat.
+        </p>
+        <button class="btn-sos" onclick="triggerSOSAlert()" style="width: 100%;">
+          🚨 KIRIM SOS SEKARANG
+        </button>
+      </div>
+
+      <!-- Add Incident Pin Widget -->
+      <div class="glass-card">
+        <h3 class="section-title">📍 Pin Kejadian / Laporkan Incident</h3>
+        <form id="pin-form" onsubmit="event.preventDefault(); handleAddPin();">
+          <div class="form-group">
+            <label class="form-label">Jenis Kejadian:</label>
+            <select id="pin-type" class="form-select">
+              <option value="Kemacetan">🚗 Kemacetan Lalu Lintas</option>
+              <option value="Bencana">⚠️ Bencana Alam / Cuaca Buruk</option>
+              <option value="Komunitas">👥 Gathering Komunitas / Event</option>
+              <option value="Keamanan">🛡️ Peringatan Keamanan</option>
+              <option value="Lainnya">📌 Informasi Lainnya</option>
+            </select>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label">Judul Kejadian:</label>
+            <input type="text" id="pin-title" class="form-input" placeholder="Contoh: Pohon Tumbang" required>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label">Keterangan / Detail:</label>
+            <textarea id="pin-desc" class="form-textarea" rows="3" placeholder="Detail posisi atau situasi..." required></textarea>
+          </div>
+
+          <button type="submit" class="btn btn-primary" style="width: 100%;">
+            📍 Pasang Pin di Lokasi Saya
+          </button>
+        </form>
+      </div>
+
+      <!-- GPS Status -->
+      <div class="glass-card">
+        <h3 class="section-title">📡 GPS & Koordinat Presisi</h3>
+        <div style="font-size: 0.8rem; color: var(--text-muted); display: flex; flex-direction: column; gap: 0.4rem;">
+          <div><strong>Status GPS:</strong> <span id="gps-status" style="color: var(--accent-cyan);">Mendeteksi lokasi...</span></div>
+          <div><strong>Latitude:</strong> <span id="gps-lat">-</span></div>
+          <div><strong>Longitude:</strong> <span id="gps-lon">-</span></div>
+          <div><strong>Akurasi:</strong> <span id="gps-acc">-</span></div>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Leaflet Interactive Map View -->
+    <section class="glass-card" style="padding: 0.5rem; display: flex; flex-direction: column;">
+      <div style="padding: 0.75rem 1rem; display: flex; justify-content: space-between; align-items: center;">
+        <div>
+          <h2 style="font-size: 1.1rem; font-weight: 700;">📍 Peta Realtime Komunitas & Pin Kejadian</h2>
+          <span style="font-size: 0.8rem; color: var(--text-muted);">OpenStreetMap + Nostr Geo Events (No Server Tracker)</span>
+        </div>
+        <button class="btn btn-secondary" onclick="recenterMap()" style="padding: 0.4rem 0.8rem; font-size: 0.8rem;">
+          🎯 Posisi Saya
+        </button>
+      </div>
+      <div id="map"></div>
+    </section>
+  </div>
+</main>
+
+<!-- Leaflet JS -->
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+
+<script>
+  let map = null;
+  let userMarker = null;
+  let userLat = -6.2088; // Default Jakarta fallback
+  let userLon = 106.8456;
+  let userAccuracy = 0;
+
+  document.addEventListener('DOMContentLoaded', () => {
+    // Connect to relays
+    window.nostrClient.connectRelays();
+
+    // Initialize Map
+    initMap();
+
+    // Acquire accurate user location via Geolocation API
+    acquireAccurateLocation();
+
+    // Listen for Nostr Geo events received from Relays
+    window.onGeoEventReceived = (event, lat, lon) => {
+      renderGeoMarkerOnMap(event, lat, lon);
+    };
+  });
+
+  function initMap() {
+    map = L.map('map').setView([userLat, userLon], 13);
+
+    // Dark Mode OpenStreetMap Tiles
+    L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
+      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors &copy; <a href="https://carto.com/">CARTO</a>',
+      maxZoom: 19
+    }).addTo(map);
+  }
+
+  function acquireAccurateLocation() {
+    const statusEl = document.getElementById('gps-status');
+    const latEl = document.getElementById('gps-lat');
+    const lonEl = document.getElementById('gps-lon');
+    const accEl = document.getElementById('gps-acc');
+
+    if (!navigator.geolocation) {
+      statusEl.innerText = 'Geolocation tidak didukung browser ini.';
+      return;
+    }
+
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        userLat = pos.coords.latitude;
+        userLon = pos.coords.longitude;
+        userAccuracy = pos.coords.accuracy;
+
+        statusEl.innerText = '🟢 GPS Akurat Terhubung';
+        statusEl.style.color = 'var(--accent-green)';
+        latEl.innerText = userLat.toFixed(5);
+        lonEl.innerText = userLon.toFixed(5);
+        accEl.innerText = `${userAccuracy.toFixed(1)} meter`;
+
+        // Update map view & add user marker
+        map.setView([userLat, userLon], 15);
+
+        if (userMarker) {
+          userMarker.setLatLng([userLat, userLon]);
+        } else {
+          userMarker = L.circleMarker([userLat, userLon], {
+            color: '#06b6d4',
+            fillColor: '#06b6d4',
+            fillOpacity: 0.8,
+            radius: 9
+          }).addTo(map);
+          userMarker.bindPopup('<b>📍 Lokasi Presisi Anda</b><br>Akurasi: ~' + userAccuracy.toFixed(0) + 'm').openPopup();
+        }
+      },
+      (err) => {
+        statusEl.innerText = '⚠️ Gagal mendeteksi lokasi: ' + err.message;
+        statusEl.style.color = '#ef4444';
+      },
+      {
+        enableHighAccuracy: true,
+        timeout: 15000,
+        maximumAge: 0
+      }
+    );
+  }
+
+  function recenterMap() {
+    if (map && userLat && userLon) {
+      map.setView([userLat, userLon], 16);
+      if (userMarker) userMarker.openPopup();
+    }
+  }
+
+  async function handleAddPin() {
+    const type = document.getElementById('pin-type').value;
+    const title = document.getElementById('pin-title').value.trim();
+    const desc = document.getElementById('pin-desc').value.trim();
+
+    if (!title || !desc) return alert('Silakan lengkapi judul dan keterangan kejadian.');
+
+    const event = await window.nostrClient.publishGeoEvent(userLat, userLon, `[${type}] ${title}`, desc, false);
+
+    // Render local pin marker on map
+    renderGeoMarkerOnMap(event, userLat, userLon, type, title, desc);
+
+    document.getElementById('pin-title').value = '';
+    document.getElementById('pin-desc').value = '';
+    alert('📍 Pin Kejadian Berhasil Diterbitkan ke Relays Nostr!');
+  }
+
+  async function triggerSOSAlert() {
+    const confirmSOS = confirm('🚨 KONFIRMASI DARURAT SOS!\n\nApakah Anda yakin ingin menyebarkan Sinyal Darurat SOS beserta koordinat lokasi presisi Anda ke seluruh jaringan Nostr?');
+    if (!confirmSOS) return;
+
+    const desc = prompt('Masukkan keterangan singkat kondisi darurat (opsional):', 'Membutuhkan bantuan darurat secepatnya!');
+    const event = await window.nostrClient.publishGeoEvent(userLat, userLon, '🚨 SOS DARURAT', desc || 'Bantuan Darurat!', true);
+
+    // Render Pulsing SOS Marker on Map
+    const sosIcon = L.divIcon({
+      className: 'custom-sos-marker',
+      html: '<div style="background:#ef4444; width:18px; height:18px; border-radius:50%; border:3px solid #fff; box-shadow:0 0 15px #ef4444; animation:sos-pulse 1s infinite;"></div>',
+      iconSize: [20, 20]
+    });
+
+    const sosMarker = L.marker([userLat, userLon], { icon: sosIcon }).addTo(map);
+    sosMarker.bindPopup(`
+      <div style="color:#ef4444; font-weight:bold; font-size:1rem;">🚨 PERINGATAN SOS DARURAT</div>
+      <p style="margin-top:0.3rem;">${event.content}</p>
+      <div style="font-size:0.75rem; color:#94a3b8; margin-top:0.4rem;">Posisi: ${userLat.toFixed(5)}, ${userLon.toFixed(5)}</div>
+    `).openPopup();
+
+    map.setView([userLat, userLon], 16);
+    alert('🚨 SINYAL SOS DARURAT BERHASIL DISIARKAN!');
+  }
+
+  function renderGeoMarkerOnMap(event, lat, lon, customType, customTitle, customDesc) {
+    if (!map) return;
+
+    const isSOS = event.tags && event.tags.some(t => t[0] === 'type' && t[1] === 'SOS');
+    const color = isSOS ? '#ef4444' : '#7c3aed';
+
+    const marker = L.circleMarker([lat, lon], {
+      color: color,
+      fillColor: color,
+      fillOpacity: 0.85,
+      radius: isSOS ? 12 : 8
+    }).addTo(map);
+
+    const title = customTitle || (isSOS ? '🚨 SOS DARURAT' : '📍 Incident Pin');
+    const author = event.pubkey ? (event.pubkey.substring(0, 8) + '...') : 'Komunitas';
+
+    marker.bindPopup(`
+      <div style="font-weight:bold; color:${color}; margin-bottom:0.2rem;">${title}</div>
+      <div style="font-size:0.85rem;">${event.content}</div>
+      <div style="font-size:0.75rem; color:#94a3b8; margin-top:0.4rem;">Pelapor: ${author}</div>
+    `);
+  }
+</script>
+
+<%- include('partials/footer') %>

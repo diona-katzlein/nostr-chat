@@ -1,6 +1,6 @@
 /**
  * NOSTR E2E Client Library for Browser
- * Handles key generation, event signing, relay WebSocket management, community moderation, translation, and smart auto-scroll.
+ * Handles key generation, event signing, relay WebSocket management, community moderation, dynamic language translation, & geo pinning/SOS.
  */
 
 class NostrChatClient {
@@ -24,10 +24,16 @@ class NostrChatClient {
     this.subscriptions = new Map();
     this.muteList = new Set(JSON.parse(localStorage.getItem('nostr_mute_list') || '[]'));
     this.activeChannel = '#global';
+    this.targetLanguage = localStorage.getItem('nostr_target_lang') || 'id';
     this.messages = [];
     this.seenPubkeys = new Set();
     this.unreadCount = 0;
-    this.userIsReading = false;
+    this.geoEvents = [];
+  }
+
+  setTargetLanguage(langCode) {
+    this.targetLanguage = langCode;
+    localStorage.setItem('nostr_target_lang', langCode);
   }
 
   hexToBytes(hex) {
@@ -187,6 +193,17 @@ class NostrChatClient {
           return;
         }
 
+        // Check if event is a Geo Pin / Incident / SOS event
+        const latTag = event.tags && event.tags.find(t => t[0] === 'lat');
+        const lonTag = event.tags && event.tags.find(t => t[0] === 'lon');
+
+        if (latTag && lonTag) {
+          this.geoEvents.push(event);
+          if (typeof window.onGeoEventReceived === 'function') {
+            window.onGeoEventReceived(event, parseFloat(latTag[1]), parseFloat(lonTag[1]));
+          }
+        }
+
         this.renderIncomingMessage(event);
       }
     } catch (e) {
@@ -200,7 +217,6 @@ class NostrChatClient {
 
     if (document.getElementById(`msg-${event.id}`)) return;
 
-    // Check scroll state BEFORE inserting message
     const isAtBottom = (chatContainer.scrollHeight - chatContainer.scrollTop - chatContainer.clientHeight) <= 150;
 
     const isOwn = this.keys.pubkey && (event.pubkey === this.keys.pubkey);
@@ -227,12 +243,10 @@ class NostrChatClient {
 
     chatContainer.appendChild(msgEl);
 
-    // Smart Scroll Management
     if (isAtBottom || isOwn) {
       chatContainer.scrollTop = chatContainer.scrollHeight;
       this.hideScrollBottomBtn();
     } else {
-      // User is reading older messages, do not jump scroll! Show floating down arrow button.
       this.unreadCount++;
       this.showScrollBottomBtn();
     }
@@ -265,7 +279,7 @@ class NostrChatClient {
     this.hideScrollBottomBtn();
   }
 
-  // Reliable Translation Engine with Fallbacks (Google GTX + MyMemory Chunking)
+  // Dynamic Language Translation Engine with User Target Language
   async translateMessage(msgId) {
     const contentEl = document.getElementById(`content-${msgId}`);
     const translatedEl = document.getElementById(`translated-${msgId}`);
@@ -279,17 +293,28 @@ class NostrChatClient {
     let textToTranslate = contentEl.innerText.trim();
     if (!textToTranslate) return;
 
-    translatedEl.innerText = '⏳ Menerjemahkan...';
+    const targetLang = this.targetLanguage || 'id';
+    const langNames = {
+      id: 'Indonesia',
+      en: 'English',
+      es: 'Español',
+      ja: '日本語',
+      de: 'Deutsch',
+      fr: 'Français',
+      ar: 'العربية',
+      zh: '中文'
+    };
+    const targetName = langNames[targetLang] || targetLang.toUpperCase();
+
+    translatedEl.innerText = `⏳ Menerjemahkan ke ${targetName}...`;
     translatedEl.style.display = 'block';
 
-    // Truncate ultra long text to prevent URL length limits if needed (max 2000 chars)
     if (textToTranslate.length > 2000) {
       textToTranslate = textToTranslate.substring(0, 2000) + '...';
     }
 
     try {
-      // Try Google Translate Free Web API (GTX Endpoint)
-      const googleUrl = `https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl=id&dt=t&q=${encodeURIComponent(textToTranslate)}`;
+      const googleUrl = `https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl=${targetLang}&dt=t&q=${encodeURIComponent(textToTranslate)}`;
       const response = await fetch(googleUrl);
 
       if (response.ok) {
@@ -297,7 +322,7 @@ class NostrChatClient {
         if (json && json[0]) {
           const translatedText = json[0].map(item => item[0]).filter(Boolean).join(' ');
           if (translatedText) {
-            translatedEl.innerHTML = `<strong>Terjemahan (ID):</strong><br>${this.escapeHtml(translatedText)}`;
+            translatedEl.innerHTML = `<strong>Terjemahan (${targetName}):</strong><br>${this.escapeHtml(translatedText)}`;
             return;
           }
         }
@@ -306,21 +331,63 @@ class NostrChatClient {
       console.warn('Google GTX translation failed, trying MyMemory fallback...', e);
     }
 
-    // Fallback: MyMemory API
     try {
-      const myMemoryUrl = `https://api.mymemory.translated.net/get?q=${encodeURIComponent(textToTranslate.substring(0, 500))}&langpair=auto|id`;
+      const myMemoryUrl = `https://api.mymemory.translated.net/get?q=${encodeURIComponent(textToTranslate.substring(0, 500))}&langpair=auto|${targetLang}`;
       const res = await fetch(myMemoryUrl);
       const data = await res.json();
 
       if (data && data.responseData && data.responseData.translatedText) {
-        translatedEl.innerHTML = `<strong>Terjemahan (ID):</strong><br>${this.escapeHtml(data.responseData.translatedText)}`;
+        translatedEl.innerHTML = `<strong>Terjemahan (${targetName}):</strong><br>${this.escapeHtml(data.responseData.translatedText)}`;
         return;
       }
     } catch (err) {
       console.error('MyMemory fallback failed:', err);
     }
 
-    translatedEl.innerText = '❌ Gagal menerjemahkan teks (terlalu panjang atau masalah koneksi API).';
+    translatedEl.innerText = '❌ Gagal menerjemahkan teks.';
+  }
+
+  // Publish Nostr Geo Incident / SOS Event
+  async publishGeoEvent(lat, lon, title, description, isSOS = false) {
+    const content = isSOS 
+      ? `🚨 SOS EMERGENCY ALERT! Location: ${lat.toFixed(5)}, ${lon.toFixed(5)}. Details: ${description}`
+      : `📍 [Map Pin] ${title}: ${description}`;
+
+    const tags = [
+      ['t', 'maps'],
+      ['lat', lat.toString()],
+      ['lon', lon.toString()],
+      ['type', isSOS ? 'SOS' : 'INCIDENT']
+    ];
+
+    if (isSOS) {
+      tags.push(['t', 'sos']);
+      tags.push(['t', 'emergency']);
+    }
+
+    const event = {
+      kind: 1,
+      pubkey: this.keys.pubkey || 'anonymous_guest',
+      created_at: Math.floor(Date.now() / 1000),
+      tags: tags,
+      content: content
+    };
+
+    if (window.nostr && typeof window.nostr.signEvent === 'function') {
+      try {
+        const signedEvent = await window.nostr.signEvent(event);
+        this.broadcastEvent(signedEvent);
+        return signedEvent;
+      } catch (e) {
+        console.warn('NIP-07 signing failed for geo event', e);
+      }
+    }
+
+    event.id = await this.hashEvent(event);
+    event.sig = 'demo_sig_' + Math.random().toString(36).substring(2);
+
+    this.broadcastEvent(event);
+    return event;
   }
 
   async publishMessage(content) {
