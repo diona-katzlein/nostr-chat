@@ -70,6 +70,20 @@ app.get('/maps', (req, res) => {
   });
 });
 
+app.get('/terms', (req, res) => {
+  res.render('terms', {
+    pageTitle: 'Terms of Service - Syarat & Ketentuan',
+    relays: DEFAULT_RELAYS
+  });
+});
+
+app.get('/privacy', (req, res) => {
+  res.render('privacy', {
+    pageTitle: 'Privacy Policy - Kebijakan Privasi',
+    relays: DEFAULT_RELAYS
+  });
+});
+
 // Start server
 app.listen(PORT, () => {
   console.log(`==================================================`);

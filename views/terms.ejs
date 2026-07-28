@@ -1,0 +1,84 @@
+<%- include('partials/header') %>
+
+<main class="app-container" style="max-width: 900px;">
+  <div class="glass-card legal-content">
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
+      <h2 style="font-size: 1.5rem; font-weight: 700;">📜 Syarat & Ketentuan / Terms of Service</h2>
+      
+      <!-- Multi-Language Switcher Tabs -->
+      <div class="lang-tabs" style="margin-bottom: 0;">
+        <button id="tab-btn-id" class="lang-tab-btn active" onclick="switchLegalLang('id')">🇮🇩 Indonesia</button>
+        <button id="tab-btn-en" class="lang-tab-btn" onclick="switchLegalLang('en')">🇬🇧 English</button>
+      </div>
+    </div>
+
+    <!-- Anti-Scam Warning Box -->
+    <div id="scam-notice" style="background: rgba(245, 158, 11, 0.12); border: 1px solid rgba(245, 158, 11, 0.4); padding: 1.25rem; border-radius: 12px; margin-bottom: 1.5rem;">
+      <h3 style="color: #fde68a; margin-top: 0; display: flex; align-items: center; gap: 0.5rem;">
+        🛡️ Peringatan Penting Keamanan: Hati-hati Terhadap Penipu (Anti-Scam Notice)
+      </h3>
+      <div id="scam-body-id">
+        <p><strong>1. Jangan Pernah Membagikan Kunci Privat (<code>nsec</code>) Anda!</strong><br>
+        Kunci privat Anda adalah identitas tunggal dan akses penuh ke akun Anda. Siapapun yang meminta `nsec` Anda (dengan alasan verifikasi, bantuan teknis, hadiah, atau dukungan) adalah <strong>PENIPU (SCAMMER)</strong>.</p>
+        <p><strong>2. Tidak Ada Admin atau Operator Terpusat</strong><br>
+        Jaringan Nostr bersifat terdesentralisasi 100%. Tidak ada tim support resmi, admin, atau moderator server yang akan menghubungi Anda terlebih dahulu melalui DM atau email.</p>
+        <p><strong>3. Verifikasi Tautan & Ekstensi Browser</strong><br>
+        Selalu gunakan ekstensi terpercaya seperti Alby atau nos2x (NIP-07) untuk melakukan penandatanganan event tanpa memasukkan `nsec` secara manual di situs pihak ketiga.</p>
+      </div>
+      <div id="scam-body-en" style="display: none;">
+        <p><strong>1. NEVER Share Your Private Key (<code>nsec</code>)!</strong><br>
+        Your private key is your sole identity and full access to your account. Anyone asking for your `nsec` (for verification, tech support, giveaways, or assistance) is a <strong>SCAMMER</strong>.</p>
+        <p><strong>2. No Centralized Admin or Support Exists</strong><br>
+        The Nostr protocol is 100% decentralized. There is no official support team, admin, or server operator who will ever contact you first via DM or email.</p>
+        <p><strong>3. Verify Links & Extension Usage</strong><br>
+        Always use trusted browser extensions such as Alby or nos2x (NIP-07) to sign events securely without exposing your raw `nsec` to third-party websites.</p>
+      </div>
+    </div>
+
+    <!-- Indonesian Terms Content -->
+    <div id="terms-content-id">
+      <h3>1. Penerimaan Ketentuan</h3>
+      <p>Dengan menggunakan aplikasi NOSTR Community Chat ini, Anda setuju untuk terikat oleh Syarat dan Ketentuan ini. Aplikasi ini berfungsi semata-mata sebagai antarmuka penyaji terdesentralisasi untuk protokol Nostr.</p>
+
+      <h3>2. Prinsip Tanpa Otoritas Terpusat (Zero Central Authority)</h3>
+      <p>Aplikasi ini beroperasi tanpa server database terpusat, tanpa admin, dan tanpa operator. Setiap pengiriman pesan dipublikasikan secara langsung dari browser pengguna ke jaringan Nostr Relay independen.</p>
+
+      <h3>3. Tanggung Jawab Pengguna & Pengelolaan Kunci</h3>
+      <p>Pengguna bertanggung jawab penuh atas keamanan Kunci Privat (`nsec`) mereka sendiri. Pengembang atau penyedia antarmuka ini tidak memiliki akses, tidak menyimpan, dan tidak bertanggung jawab atas kehilangan Kunci Privat Anda.</p>
+
+      <h3>4. Tata Kelola Komunitas & Moderasi Konten</h3>
+      <p>Penyaringan konten yang tidak diinginkan dilakukan secara mandiri oleh setiap pengguna melalui daftar bisu lokal (*Mute List* NIP-51) dan *Web of Trust* (WoT). Tidak ada sensor terpusat yang dilakukan di tingkat server Express.</p>
+    </div>
+
+    <!-- English Terms Content -->
+    <div id="terms-content-en" style="display: none;">
+      <h3>1. Acceptance of Terms</h3>
+      <p>By accessing or using this NOSTR Community Chat application, you agree to be bound by these Terms of Service. This application serves solely as a decentralized client interface for the Nostr protocol.</p>
+
+      <h3>2. Zero Central Authority Principle</h3>
+      <p>This application operates without a central database server, admin, or operator. All messages are published directly from the user's browser to independent Nostr Relays.</p>
+
+      <h3>3. User Responsibility & Key Ownership</h3>
+      <p>Users hold sole responsibility for safeguarding their Private Keys (`nsec`). Developers or interface providers have no access to, do not store, and are not liable for any lost or compromised Private Keys.</p>
+
+      <h3>4. Community Governance & Content Moderation</h3>
+      <p>Content filtering is managed independently by each user via local mute lists (NIP-51) and Web of Trust (WoT). No centralized censorship is performed at the Express server level.</p>
+    </div>
+  </div>
+</main>
+
+<script>
+  function switchLegalLang(lang) {
+    const isId = lang === 'id';
+    document.getElementById('tab-btn-id').className = isId ? 'lang-tab-btn active' : 'lang-tab-btn';
+    document.getElementById('tab-btn-en').className = isId ? 'lang-tab-btn' : 'lang-tab-btn active';
+
+    document.getElementById('scam-body-id').style.display = isId ? 'block' : 'none';
+    document.getElementById('scam-body-en').style.display = isId ? 'none' : 'block';
+
+    document.getElementById('terms-content-id').style.display = isId ? 'block' : 'none';
+    document.getElementById('terms-content-en').style.display = isId ? 'none' : 'block';
+  }
+</script>
+
+<%- include('partials/footer') %>

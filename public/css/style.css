@@ -5,6 +5,7 @@
   --accent-pink: #ec4899;
   --accent-cyan: #06b6d4;
   --accent-green: #10b981;
+  --accent-yellow: #f59e0b;
   --glass-bg: rgba(255, 255, 255, 0.04);
   --glass-border: rgba(255, 255, 255, 0.08);
   --glass-card: rgba(18, 22, 41, 0.65);
@@ -65,6 +66,40 @@ a {
 
 a:hover {
   color: var(--accent-pink);
+}
+
+/* Anti-Scam Warning Banner */
+.scam-warning-banner {
+  background: linear-gradient(90deg, rgba(245, 158, 11, 0.15), rgba(239, 68, 68, 0.15));
+  border-bottom: 1px solid rgba(245, 158, 11, 0.3);
+  color: #fde68a;
+  padding: 0.5rem 1.5rem;
+  font-size: 0.8rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  z-index: 101;
+}
+
+.scam-warning-content {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-weight: 500;
+}
+
+.scam-close-btn {
+  background: transparent;
+  border: none;
+  color: #fde68a;
+  cursor: pointer;
+  font-size: 1rem;
+  opacity: 0.8;
+}
+
+.scam-close-btn:hover {
+  opacity: 1;
 }
 
 /* Glass Navbar */
@@ -596,6 +631,45 @@ a:hover {
   background: #121629 !important;
 }
 
+/* Multi-language Tabs for Legal Docs */
+.lang-tabs {
+  display: flex;
+  gap: 0.5rem;
+  margin-bottom: 1.5rem;
+  border-bottom: 1px solid var(--glass-border);
+  padding-bottom: 0.5rem;
+}
+
+.lang-tab-btn {
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid var(--glass-border);
+  color: var(--text-muted);
+  padding: 0.5rem 1rem;
+  border-radius: 8px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.lang-tab-btn.active {
+  background: var(--accent-purple);
+  color: #fff;
+  border-color: var(--accent-purple);
+}
+
+.legal-content p, .legal-content li {
+  color: #cbd5e1;
+  line-height: 1.6;
+  margin-bottom: 0.75rem;
+  font-size: 0.92rem;
+}
+
+.legal-content h3 {
+  color: var(--accent-cyan);
+  margin-top: 1.5rem;
+  margin-bottom: 0.5rem;
+}
+
 /* Footer */
 .footer {
   text-align: center;
@@ -605,4 +679,13 @@ a:hover {
   border-top: 1px solid var(--glass-border);
   margin-top: auto;
   background: rgba(10, 12, 22, 0.4);
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  align-items: center;
+}
+
+.footer-links {
+  display: flex;
+  gap: 1.25rem;
 }

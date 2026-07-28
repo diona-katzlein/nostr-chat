@@ -1,0 +1,58 @@
+<%- include('partials/header') %>
+
+<main class="app-container" style="max-width: 900px;">
+  <div class="glass-card legal-content">
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
+      <h2 style="font-size: 1.5rem; font-weight: 700;">🔒 Kebijakan Privasi / Privacy Policy</h2>
+      
+      <!-- Multi-Language Switcher Tabs -->
+      <div class="lang-tabs" style="margin-bottom: 0;">
+        <button id="tab-btn-id" class="lang-tab-btn active" onclick="switchPrivacyLang('id')">🇮🇩 Indonesia</button>
+        <button id="tab-btn-en" class="lang-tab-btn" onclick="switchPrivacyLang('en')">🇬🇧 English</button>
+      </div>
+    </div>
+
+    <!-- Indonesian Privacy Content -->
+    <div id="privacy-content-id">
+      <h3>1. Prinsip Zero Server Data Storage (ISO 27001 & ISO 27002 Compliant)</h3>
+      <p>Aplikasi ini mematuhi standar ISO 27001 & ISO 27002. Server Express kami <strong>TIDAK PERNAH</strong> menyimpan data pribadi (PII), Kunci Privat (`nsec`), kata sandi, log IP address, atau riwayat obrolan Anda ke dalam database server.</p>
+
+      <h3>2. Penyimpanan Lokal di Browser (Client-Side Only)</h3>
+      <p>Kunci publik (`npub`), kunci privat (`nsec`), daftar bisu (`Mute List`), dan preferensi bahasa Anda hanya disimpan secara lokal di peramban (LocalStorage) perangkat Anda sendiri. Anda dapat menghapus data ini kapan saja melalui menu Kelola Kunci.</p>
+
+      <h3>3. Komunikasi Langsung ke Relays Terdesentralisasi</h3>
+      <p>Seluruh event obrolan yang Anda kirimkan diposisikan secara langsung dari browser pengguna ke WebSocket Relays Nostr pilihan Anda (`wss://...`). Komunikasi Direct Message (Kind 4 / NIP-04) dienkripsi secara End-to-End (E2E) menggunakan kunci privat pengirim dan kunci publik penerima.</p>
+
+      <h3>4. Penanganan Geolocation / Lokasi Presisi</h3>
+      <p>Pada fitur `/maps`, lokasi GPS Anda hanya diakses setelah mendapatkan izin eksplisit dari browser Anda. Koordinat tersebut hanya digunakan untuk menampilkan posisi presisi pada peta lokal dan siaran sinyal darurat SOS pilihan Anda.</p>
+    </div>
+
+    <!-- English Privacy Content -->
+    <div id="privacy-content-en" style="display: none;">
+      <h3>1. Zero Server Data Storage Principle (ISO 27001 & ISO 27002 Compliant)</h3>
+      <p>This application strictly adheres to ISO 27001 & ISO 27002 security controls. Our Express server <strong>NEVER</strong> stores personally identifiable information (PII), Private Keys (`nsec`), passwords, IP logs, or chat histories in any server database.</p>
+
+      <h3>2. Client-Side Local Storage Only</h3>
+      <p>Your public keys (`npub`), private keys (`nsec`), mute lists, and language preferences are stored exclusively on your local browser (LocalStorage). You can clear this data at any time via the Manage Keys menu.</p>
+
+      <h3>3. Direct Communication to Decentralized Relays</h3>
+      <p>All chat events published by you are sent directly from your browser to your selected Nostr WebSocket Relays (`wss://...`). Direct Messages (Kind 4 / NIP-04) are End-to-End Encrypted (E2E) using secp256k1 shared secret derivation.</p>
+
+      <h3>4. Geolocation Data Handling</h3>
+      <p>On the `/maps` feature, your GPS coordinates are accessed only upon your explicit browser permission. These coordinates are used solely to render your precise position on your local map and for optional emergency SOS broadcasts.</p>
+    </div>
+  </div>
+</main>
+
+<script>
+  function switchPrivacyLang(lang) {
+    const isId = lang === 'id';
+    document.getElementById('tab-btn-id').className = isId ? 'lang-tab-btn active' : 'lang-tab-btn';
+    document.getElementById('tab-btn-en').className = isId ? 'lang-tab-btn' : 'lang-tab-btn active';
+
+    document.getElementById('privacy-content-id').style.display = isId ? 'block' : 'none';
+    document.getElementById('privacy-content-en').style.display = isId ? 'none' : 'block';
+  }
+</script>
+
+<%- include('partials/footer') %>

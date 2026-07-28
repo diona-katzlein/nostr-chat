@@ -22,6 +22,21 @@
 </head>
 <body>
 
+  <!-- Anti-Scammer Warning Banner (Multi-Language Advisory) -->
+  <div id="scam-banner" class="scam-warning-banner">
+    <div class="scam-warning-content">
+      <span>⚠️ <strong>PERINGATAN KEAMANAN / SAFETY ADVISORY:</strong></span>
+      <span id="scam-text-id">Hati-hati terhadap Penipu! JANGAN PERNAH memberikan Kunci Privat (<code>nsec</code>) Anda kepada siapapun. Tidak ada Admin, Support, atau Operator resmi di Nostr!</span>
+      <span id="scam-text-en" style="display:none;">Beware of Scammers! NEVER share your Private Key (<code>nsec</code>) with anyone. There is NO official Admin, Support, or Operator in Nostr!</span>
+    </div>
+    <div style="display: flex; align-items: center; gap: 0.5rem;">
+      <button onclick="toggleScamLang()" style="background: rgba(0,0,0,0.3); border: 1px solid rgba(255,255,255,0.2); color:#fde68a; padding: 0.15rem 0.4rem; border-radius: 4px; font-size: 0.72rem; cursor: pointer;">
+        🌐 ID/EN
+      </button>
+      <button class="scam-close-btn" onclick="document.getElementById('scam-banner').style.display='none'" title="Tutup">✕</button>
+    </div>
+  </div>
+
   <!-- Navigation Bar -->
   <nav class="navbar">
     <a href="/" class="brand">
@@ -40,3 +55,12 @@
       <a href="/login" class="nav-item">Identitas (npub/nsec)</a>
     </div>
   </nav>
+
+  <script>
+    let isScamEn = false;
+    function toggleScamLang() {
+      isScamEn = !isScamEn;
+      document.getElementById('scam-text-id').style.display = isScamEn ? 'none' : 'inline';
+      document.getElementById('scam-text-en').style.display = isScamEn ? 'inline' : 'none';
+    }
+  </script>
