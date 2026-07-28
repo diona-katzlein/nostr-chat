@@ -1,5 +1,10 @@
 <%- include('partials/header') %>
 
+<% 
+  const channelList = (typeof channels !== 'undefined' && Array.isArray(channels)) ? channels : ['#global', '#indonesia', '#crypto', '#dev', '#nostr', '#bitcoin', '#technology', '#art', '#gaming', '#music']; 
+  const relayList = (typeof relays !== 'undefined' && Array.isArray(relays)) ? relays : ['wss://relay.damus.io', 'wss://nos.lol', 'wss://relay.nostr.band'];
+%>
+
 <main class="app-container">
   <div class="chat-grid">
     <!-- Sidebar -->
@@ -31,7 +36,7 @@
           <span>Saluran Komunitas</span>
         </div>
         <ul class="channel-list" id="channel-ul">
-          <% channels.forEach(function(channel, index) { %>
+          <% channelList.forEach(function(channel, index) { %>
             <li class="channel-item <%= index === 0 ? 'active' : '' %>" data-channel="<%= channel %>">
               <%= channel %>
             </li>
@@ -51,7 +56,7 @@
           <span>Relay Terhubung</span>
         </div>
         <ul class="relay-list" id="relay-ul">
-          <% relays.forEach(function(relay) { %>
+          <% relayList.forEach(function(relay) { %>
             <li class="relay-item" data-relay-url="<%= relay %>">
               <span style="font-size: 0.78rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 200px;"><%= relay %></span>
               <span class="status-dot offline"></span>
