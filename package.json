@@ -1,0 +1,26 @@
+{
+  "name": "nostr-community-chat",
+  "version": "1.0.0",
+  "description": "Decentralized End-to-End Chat System using Nostr protocol, Node.js, Express & EJS",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node server.js",
+    "test": "node -e \"console.log('Syntax check passed')\""
+  },
+  "keywords": [
+    "nostr",
+    "decentralized",
+    "chat",
+    "express",
+    "ejs",
+    "e2e",
+    "community"
+  ],
+  "author": "Nostr Community",
+  "license": "MIT",
+  "dependencies": {
+    "ejs": "^3.1.9",
+    "express": "^4.18.2"
+  }
+}

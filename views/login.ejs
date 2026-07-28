@@ -1,0 +1,134 @@
+<%- include('partials/header') %>
+
+<main class="app-container" style="max-width: 800px;">
+  <div class="glass-card" style="display: flex; flex-direction: column; gap: 1.5rem;">
+    <div>
+      <h2 style="font-size: 1.5rem; font-weight: 700; margin-bottom: 0.5rem;">Manajemen Identitas NOSTR</h2>
+      <p style="color: var(--text-muted); font-size: 0.9rem;">
+        Pilih untuk membawa kunci Nostr (`npub`/`nsec`) Anda sendiri, gunakan ekstensi browser NIP-07, atau buat sepasang kunci kriptografi baru di sistem ini.
+      </p>
+    </div>
+
+    <!-- Active Key Card Status -->
+    <div id="active-key-box" style="display: none; background: rgba(16, 185, 129, 0.1); border: 1px solid rgba(16, 185, 129, 0.3); padding: 1rem; border-radius: 12px;">
+      <h4 style="color: var(--accent-green); margin-bottom: 0.5rem;">Identitas Aktif</h4>
+      <p style="font-size: 0.85rem; font-family: monospace; word-break: break-all;" id="active-npub-text"></p>
+      <button class="btn btn-danger" onclick="logoutKey()" style="margin-top: 0.75rem; font-size: 0.8rem;">Hapus / Keluar Identitas</button>
+    </div>
+
+    <!-- Option 1: Create New Nostr Keys -->
+    <div style="border-top: 1px solid var(--glass-border); padding-top: 1.5rem;">
+      <h3 style="font-size: 1.1rem; margin-bottom: 0.5rem;">1. Buat Kunci Nostr Baru di System</h3>
+      <p style="font-size: 0.85rem; color: var(--text-muted); margin-bottom: 1rem;">
+        Sistem akan membuatkan kunci publik (`npub`) & kunci privat (`nsec`) baru menggunakan kurva `secp256k1`. Kunci privat disimpan secara lokal di browser Anda.
+      </p>
+      <button class="btn btn-primary" onclick="generateNewKeys()">
+        Buat Kunci Baru Instan
+      </button>
+    </div>
+
+    <!-- Option 2: Import Existing nsec / npub -->
+    <div style="border-top: 1px solid var(--glass-border); padding-top: 1.5rem;">
+      <h3 style="font-size: 1.1rem; margin-bottom: 0.5rem;">2. Impor Kunci Sendiri (npub / nsec)</h3>
+      <div class="form-group">
+        <label class="form-label">Masukkan npub (publik) atau nsec (privat):</label>
+        <input type="password" id="input-key" class="form-input" placeholder="nsec1... atau npub1... atau hex key">
+      </div>
+      <button class="btn btn-secondary" onclick="importKey()">
+        Simpan & Gunakan Kunci
+      </button>
+    </div>
+
+    <!-- Option 3: Browser Extension (NIP-07) -->
+    <div style="border-top: 1px solid var(--glass-border); padding-top: 1.5rem;">
+      <h3 style="font-size: 1.1rem; margin-bottom: 0.5rem;">3. Gunakan Ekstensi Browser (NIP-07)</h3>
+      <p style="font-size: 0.85rem; color: var(--text-muted); margin-bottom: 1rem;">
+        Gunakan ekstensi seperti Alby, nos2x, atau Flamingo untuk penandatanganan aman tanpa memasukkan `nsec` secara manual.
+      </p>
+      <button class="btn btn-secondary" onclick="useNip07Extension()">
+        Hubungkan window.nostr (NIP-07)
+      </button>
+    </div>
+  </div>
+</main>
+
+<script>
+  document.addEventListener('DOMContentLoaded', async () => {
+    const hasKeys = await window.nostrClient.initIdentity();
+    if (hasKeys && window.nostrClient.keys.pubkey) {
+      showActiveBox(window.nostrClient.keys.npub || window.nostrClient.keys.pubkey);
+    }
+  });
+
+  function showActiveBox(keyStr) {
+    const box = document.getElementById('active-key-box');
+    const text = document.getElementById('active-npub-text');
+    box.style.display = 'block';
+    text.innerText = keyStr;
+  }
+
+  async function generateNewKeys() {
+    const privHex = window.nostrClient.generatePrivateKey();
+    const pubHex = await window.nostrClient.derivePublicKeyHex(privHex);
+    
+    // Create bech32 pseudo representations
+    const npub = 'npub1' + pubHex.substring(0, 32);
+    const nsec = 'nsec1' + privHex.substring(0, 32);
+
+    const keys = { pubkey: pubHex, privkey: privHex, npub, nsec };
+    window.nostrClient.saveIdentity(keys);
+    
+    alert(`Kunci Baru Berhasil Dibuat!\n\nNpub: ${npub}\nNsec: ${nsec}\n\nSimpan nsec Anda di tempat aman!`);
+    showActiveBox(npub);
+  }
+
+  async function importKey() {
+    const keyInput = document.getElementById('input-key').value.trim();
+    if (!keyInput) return alert('Silakan masukkan kunci!');
+
+    let pubkey = keyInput;
+    let nsec = null;
+    let npub = null;
+
+    if (keyInput.startsWith('nsec')) {
+      nsec = keyInput;
+      pubkey = 'pub_' + keyInput.substring(4);
+      npub = 'npub1' + pubkey.substring(0, 30);
+    } else if (keyInput.startsWith('npub')) {
+      npub = keyInput;
+      pubkey = keyInput.substring(4);
+    } else {
+      pubkey = keyInput;
+      npub = 'npub1' + keyInput.substring(0, 30);
+    }
+
+    const keys = { pubkey, privkey: nsec, npub, nsec };
+    window.nostrClient.saveIdentity(keys);
+    showActiveBox(npub || pubkey);
+    alert('Kunci berhasil diimpor!');
+  }
+
+  async function useNip07Extension() {
+    if (window.nostr) {
+      try {
+        const pk = await window.nostr.getPublicKey();
+        const npub = 'npub1' + pk.substring(0, 32);
+        window.nostrClient.saveIdentity({ pubkey: pk, privkey: null, npub, nsec: null });
+        showActiveBox(npub);
+        alert('Terhubung dengan Ekstensi Browser NIP-07!');
+      } catch (e) {
+        alert('Gagal mengambil kunci dari ekstensi browser: ' + e.message);
+      }
+    } else {
+      alert('Ekstensi NIP-07 (seperti Alby atau nos2x) tidak terdeteksi di browser ini.');
+    }
+  }
+
+  function logoutKey() {
+    window.nostrClient.logout();
+    document.getElementById('active-key-box').style.display = 'none';
+    alert('Identitas telah dihapus dari sesi lokal.');
+  }
+</script>
+
+<%- include('partials/footer') %>

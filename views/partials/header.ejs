@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title><%= typeof pageTitle !== 'undefined' ? pageTitle : 'NOSTR Community Chat' %></title>
+  <meta name="description" content="Sistem Chat terdesentralisasi berbasis protokol NOSTR tanpa Admin, tanpa Operator, 100% Komunitas.">
+  
+  <!-- Favicon -->
+  <link rel="icon" type="image/jpeg" href="/images/logo.jpg">
+
+  <!-- CSS Styles -->
+  <link rel="stylesheet" href="/css/style.css">
+  
+  <!-- Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+</head>
+<body>
+
+  <!-- Navigation Bar -->
+  <nav class="navbar">
+    <a href="/" class="brand">
+      <img src="/images/logo.jpg" alt="NOSTR Logo" class="brand-logo">
+      <span>NOSTR Chat</span>
+    </a>
+
+    <div class="nav-links">
+      <span class="badge-tag">No Admin • Decoupled</span>
+      <a href="/" class="nav-item">Lobi Chat</a>
+      <a href="/login" class="nav-item">Identitas (npub/nsec)</a>
+    </div>
+  </nav>

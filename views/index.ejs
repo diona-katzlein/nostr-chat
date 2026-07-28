@@ -1,0 +1,234 @@
+<%- include('partials/header') %>
+
+<main class="app-container">
+  <div class="chat-grid">
+    <!-- Sidebar -->
+    <aside class="sidebar">
+      <!-- Active Identity Widget with Masking & Eye Icon -->
+      <div class="glass-card user-identity-card">
+        <h3 class="section-title">Identitas Saya</h3>
+        <div id="identity-display">
+          <p class="form-label">Kunci Publik (npub/hex):</p>
+          <div class="mask-container">
+            <span id="user-pubkey-text" class="mask-text">Belum Masuk (Tamu)</span>
+            <button id="toggle-key-btn" class="btn-icon" title="Lihat / Sembunyikan Kunci" onclick="toggleKeyVisibility()">
+              <!-- Eye Icon SVG -->
+              <svg id="eye-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
+                <circle cx="12" cy="12" r="3"></circle>
+              </svg>
+            </button>
+          </div>
+        </div>
+        <div style="margin-top: 0.6rem; display: flex; gap: 0.5rem;">
+          <a href="/login" class="btn btn-secondary" style="font-size: 0.78rem; width: 100%;">Kelola Kunci</a>
+        </div>
+      </div>
+
+      <!-- Channels List + Add Custom Channel -->
+      <div class="glass-card">
+        <div class="section-title">
+          <span>Saluran Komunitas</span>
+        </div>
+        <ul class="channel-list" id="channel-ul">
+          <% channels.forEach(function(channel, index) { %>
+            <li class="channel-item <%= index === 0 ? 'active' : '' %>" data-channel="<%= channel %>">
+              <%= channel %>
+            </li>
+          <% }); %>
+        </ul>
+        
+        <!-- Add Custom Channel Form -->
+        <div style="margin-top: 0.75rem; display: flex; gap: 0.4rem;">
+          <input type="text" id="custom-channel-input" class="form-input" placeholder="#saluran-baru" style="font-size: 0.78rem; padding: 0.4rem 0.6rem;">
+          <button class="btn btn-secondary" onclick="addCustomChannel()" style="padding: 0.4rem 0.6rem; font-size: 0.78rem;">+</button>
+        </div>
+      </div>
+
+      <!-- Relays Status + Add Custom Relay -->
+      <div class="glass-card">
+        <div class="section-title">
+          <span>Relay Terhubung</span>
+        </div>
+        <ul class="relay-list" id="relay-ul">
+          <% relays.forEach(function(relay) { %>
+            <li class="relay-item" data-relay-url="<%= relay %>">
+              <span style="font-size: 0.78rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 200px;"><%= relay %></span>
+              <span class="status-dot offline"></span>
+            </li>
+          <% }); %>
+        </ul>
+
+        <!-- Add Custom Relay Form -->
+        <div style="margin-top: 0.75rem; display: flex; gap: 0.4rem;">
+          <input type="text" id="custom-relay-input" class="form-input" placeholder="wss://relay-anda.com" style="font-size: 0.78rem; padding: 0.4rem 0.6rem;">
+          <button class="btn btn-secondary" onclick="addCustomRelay()" style="padding: 0.4rem 0.6rem; font-size: 0.78rem;">Tambah</button>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main Chat Room -->
+    <section class="chat-panel">
+      <!-- Chat Header -->
+      <div class="chat-header">
+        <div>
+          <h2 id="current-channel-name" style="font-size: 1.1rem; font-weight: 700;">#global</h2>
+          <span style="font-size: 0.8rem; color: var(--text-muted);">Pesan Terdesentralisasi Nostr Kind 1 • Realtime WebSockets</span>
+        </div>
+        <button class="btn btn-secondary" onclick="location.reload()" style="padding: 0.4rem 0.8rem; font-size: 0.8rem;">
+          Refresh Feed
+        </button>
+      </div>
+
+      <!-- Chat Messages Container -->
+      <div id="chat-messages" class="chat-messages">
+        <div class="msg-card">
+          <div class="msg-header">
+            <span class="msg-author">System Bot</span>
+            <span class="msg-time">Sistem Ready</span>
+          </div>
+          <div class="msg-content">
+            Selamat datang di <strong>NOSTR Community Chat</strong>! Sistem ini 100% terdesentralisasi tanpa admin & tanpa operator server. Kunci Anda aman, fitur penterjemah pesan tersedia di setiap balasan!
+          </div>
+        </div>
+      </div>
+
+      <!-- Chat Input Form -->
+      <form id="chat-form" class="chat-input-area" onsubmit="event.preventDefault(); handleSend();">
+        <input 
+          type="text" 
+          id="chat-input" 
+          class="form-input" 
+          placeholder="Tulis pesan ke jaringan Nostr..." 
+          autocomplete="off"
+          required
+        >
+        <button type="submit" class="btn btn-primary">
+          Kirim
+        </button>
+      </form>
+    </section>
+  </div>
+</main>
+
+<script>
+  let fullUserKey = '';
+  let isKeyMasked = true;
+
+  document.addEventListener('DOMContentLoaded', async () => {
+    // Connect to relays
+    window.nostrClient.connectRelays();
+
+    // Check identity
+    const hasKeys = await window.nostrClient.initIdentity();
+    
+    if (hasKeys && window.nostrClient.keys.pubkey) {
+      fullUserKey = window.nostrClient.keys.npub || window.nostrClient.keys.pubkey;
+    } else if (window.nostr) {
+      try {
+        const pk = await window.nostr.getPublicKey();
+        window.nostrClient.keys.pubkey = pk;
+        fullUserKey = 'npub1' + pk;
+      } catch (e) {
+        fullUserKey = 'Tamu (Tanpa Kunci)';
+      }
+    } else {
+      fullUserKey = 'Tamu (Tanpa Kunci)';
+    }
+
+    updateKeyDisplay();
+
+    // Attach channel switch events
+    attachChannelEvents();
+  });
+
+  function updateKeyDisplay() {
+    const pubkeyTextEl = document.getElementById('user-pubkey-text');
+    if (!fullUserKey || fullUserKey.includes('Tamu')) {
+      pubkeyTextEl.innerText = 'Tamu (Tanpa Kunci)';
+      return;
+    }
+
+    if (isKeyMasked) {
+      // Masking key (e.g. npub1abc...••••••••)
+      const visibleStart = fullUserKey.substring(0, 10);
+      pubkeyTextEl.innerText = visibleStart + '••••••••••••••••';
+    } else {
+      // Unmasked full key
+      pubkeyTextEl.innerText = fullUserKey;
+    }
+  }
+
+  function toggleKeyVisibility() {
+    isKeyMasked = !isKeyMasked;
+    const icon = document.getElementById('eye-icon');
+    if (isKeyMasked) {
+      icon.innerHTML = '<path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle>';
+    } else {
+      icon.innerHTML = '<path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"></path><line x1="1" y1="1" x2="23" y2="23"></line>';
+    }
+    updateKeyDisplay();
+  }
+
+  function attachChannelEvents() {
+    document.querySelectorAll('.channel-item').forEach(item => {
+      item.onclick = () => {
+        document.querySelectorAll('.channel-item').forEach(c => c.classList.remove('active'));
+        item.classList.add('active');
+        const ch = item.getAttribute('data-channel');
+        document.getElementById('current-channel-name').innerText = ch;
+        window.nostrClient.activeChannel = ch;
+        document.getElementById('chat-messages').innerHTML = '';
+      };
+    });
+  }
+
+  function addCustomChannel() {
+    const input = document.getElementById('custom-channel-input');
+    let val = input.value.trim();
+    if (!val) return;
+    if (!val.startsWith('#')) val = '#' + val;
+
+    const ul = document.getElementById('channel-ul');
+    const li = document.createElement('li');
+    li.className = 'channel-item';
+    li.setAttribute('data-channel', val);
+    li.innerText = val;
+    ul.appendChild(li);
+
+    input.value = '';
+    attachChannelEvents();
+    li.click();
+  }
+
+  function addCustomRelay() {
+    const input = document.getElementById('custom-relay-input');
+    let url = input.value.trim();
+    if (!url) return;
+
+    if (!url.startsWith('wss://') && !url.startsWith('ws://')) {
+      url = 'wss://' + url;
+    }
+
+    const ul = document.getElementById('relay-ul');
+    const li = document.createElement('li');
+    li.className = 'relay-item';
+    li.setAttribute('data-relay-url', url);
+    li.innerHTML = `<span style="font-size: 0.78rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 200px;">${url}</span><span class="status-dot offline"></span>`;
+    ul.appendChild(li);
+
+    window.nostrClient.addAndConnectRelay(url);
+    input.value = '';
+  }
+
+  async function handleSend() {
+    const input = document.getElementById('chat-input');
+    const text = input.value;
+    if (!text.trim()) return;
+
+    await window.nostrClient.publishMessage(text);
+    input.value = '';
+  }
+</script>
+
+<%- include('partials/footer') %>
